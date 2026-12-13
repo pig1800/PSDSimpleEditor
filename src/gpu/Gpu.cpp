@@ -237,7 +237,7 @@ bool Device::createBuffer(uint64_t size, D3D12_HEAP_TYPE heap, bool uav, Buffer&
 void Device::recordResize(ID3D12GraphicsCommandList* cl, const Image& src, const Buffer& dst, uint32_t dw, uint32_t dh) const {
     transition(cl, src.rgba.res.Get(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
     transition(cl, dst.res.Get(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-    // PsdPreview's filters: sharp Mitchell-Netravali (fitted to Photoshop's Bicubic Sharper) when
+    // Sharp Mitchell-Netravali (fitted to Photoshop's Bicubic Sharper) when
     // shrinking, Catmull-Rom when enlarging.
     const bool shrink = dw < src.width;
     const float B = shrink ? 0.3f : 0.0f, C = shrink ? 2.2f : 0.5f;

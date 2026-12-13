@@ -1,7 +1,6 @@
-// D3D12 compute kernels: PSD channel data -> premultiplied RGBA8 -> fitted RGBA8.
-// Adapted from PsdPreview's gpu_d3d12.hlsl (same unpack and resize algorithms), with:
-//   - pp_unpack: a raw-rows mode (uncompressed / inflated ZIP channels) and a row base, so each
-//     channel is its own dispatch (channels may use different compressions);
+// D3D12 compute kernels: PSD channel data -> premultiplied RGBA8 -> fitted RGBA8:
+//   - pp_unpack: PackBits or raw-rows unpack with a row base, so each channel is its own dispatch
+//     (channels may use different compressions);
 //   - pp_merge: 8-bit planes (gray or RGB, optional transparency) -> premultiplied RGBA8, the one
 //     pixel format the renderer accepts;
 //   - pp_resize: RGBA8 in, RGBA8 out (alpha kept), nothing else.
@@ -201,7 +200,7 @@ void pp_merge(uint3 group : SV_GroupID, uint lane : SV_GroupIndex) {
 
 // ---- Resize -----------------------------------------------------------------------------------
 //
-// PsdPreview's filter and single-kernel separable scheme: Mitchell-Netravali cubic (B, C),
+// Single-kernel separable Mitchell-Netravali cubic (B, C) resize,
 // support widened by the reduction factor when shrinking, pixel centres at (i + 0.5) * scale -
 // 0.5, border pixels replicated, weights normalised. A 32 x 8 group makes 32 x 8 output pixels,
 // streaming the source rows they need through groupshared memory, filtered horizontally once per

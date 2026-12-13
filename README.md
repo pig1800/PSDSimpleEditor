@@ -11,14 +11,18 @@ their new positions, and everything else is copied byte for byte.
 build.cmd [release|debug]      -> build\x64-<config>\PSDSimpleEditor.exe
 ```
 
-Or open the folder in Visual Studio 2026 (CMake presets `x64-debug` / `x64-release`).
+Or open the folder in Visual Studio 2022/2026 (CMake presets `x64-debug` / `x64-release`).
 
-You need VS 2026 C++ tools, CMake ≥ 3.25, the Windows SDK (its `dxc` compiles the shaders), and
-vcpkg at `C:\pig\vcpkg` with `qtbase` (Widgets, Concurrent) and `zlib` for `x64-windows-static`.
-The build uses vcpkg's installed packages directly (classic mode). Everything is linked statically
-(Qt, zlib and the CRT), so the result is a single exe that only uses Windows system DLLs.
-`scripts\vsenv.cmd` sets up the x64 developer environment; it also repairs a PATH containing a
-stray `"`, or an inherited x86 environment, either of which breaks `vcvars64.bat`.
+You need Visual Studio 2022 or newer with C++ x64 build tools, CMake ≥ 3.25, the Windows SDK
+(its `dxc` compiles the shaders), and [vcpkg](https://github.com/microsoft/vcpkg) (Visual Studio's
+bundled vcpkg works automatically, or set `VCPKG_ROOT` / put `vcpkg.exe` on `PATH`). Dependencies
+(`qtbase` and `zlib` for `x64-windows-static`) are declared in `vcpkg.json` and installed
+automatically in manifest mode; `build.cmd` automatically uses pre-installed classic-mode packages
+when `qtbase` and `zlib` are already present under `VCPKG_ROOT\installed\x64-windows-static` (or
+pass `-DVCPKG_MANIFEST_MODE=OFF` directly to CMake). Everything is linked statically (Qt, zlib and
+the CRT), so the result is a single exe that only uses Windows system DLLs. `scripts\vsenv.cmd`
+locates Visual Studio via `vswhere` and sets up the x64 developer environment; it also repairs a
+PATH containing a stray `"`, or an inherited x86 environment, either of which breaks `vcvars64.bat`.
 
 ## Use
 
@@ -102,13 +106,11 @@ encoded in a guessed code page:
 **Display** (`src/gpu`, `shaders`) uses one D3D12 device and queue. When you select a layer, a
 worker thread reads its compressed channels straight into an upload buffer (ZIP is inflated on
 the CPU). The GPU then unpacks PackBits or raw rows into planes and merges them into
-premultiplied RGBA8, which is the one format the renderer accepts. The kernels are adapted from
-`../PsdPreview/native/src/gpu_d3d12.hlsl`. Only the RGBA image is kept.
+premultiplied RGBA8, which is the one format the renderer accepts. Only the RGBA image is kept.
 
-The canvas is a native child window with a flip-model swap chain. Fitting the image is
-PsdPreview's antialiased cubic resize, followed by one draw that composites over the
-checkerboard. Window moves and overlaps never redraw it. Resizes, fit changes and scrolling
-redraw on the GPU only.
+The canvas is a native child window with a flip-model swap chain. Fitting the image uses an
+antialiased cubic resize, followed by one draw that composites over the checkerboard. Window moves
+and overlaps never redraw it. Resizes, fit changes and scrolling redraw on the GPU only.
 
 **Releasing GPU memory:** selecting another layer frees the previous image at once. Each tab
 keeps its own image when you switch tabs, and closing a tab frees it.
