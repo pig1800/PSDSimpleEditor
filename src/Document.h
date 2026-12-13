@@ -32,6 +32,9 @@ public:
     ~Document() override;
 
     bool open(const QString& path, QString& error);
+    // Called when the tab is shown: the first time, selects (and decodes) the preview. Opening
+    // many files at once thus only uses GPU memory for the tabs actually looked at.
+    void activate();
     // Saves to `target` (the file itself, or Save As). Afterwards the document is that file.
     bool save(const QString& target, QString& error);
 
@@ -70,6 +73,8 @@ private:
     std::vector<size_t> order_;  // record order the tree describes (file order)
     bool reordered_ = false;     // order_ differs from the file's
     bool ignoreItemChanges_ = false;
+    bool activated_ = false;
+    bool reorderable_ = true;
     QPointer<tree::LayerView> view_;
     QStandardItemModel* model_ = nullptr;
     gpu::DisplayState display_;

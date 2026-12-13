@@ -8,6 +8,8 @@
 #include <QActionGroup>
 #include <QApplication>
 #include <QCloseEvent>
+#include <QCollator>
+#include <QDirIterator>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QHBoxLayout>
@@ -20,6 +22,7 @@
 #include <QStackedWidget>
 #include <QStatusBar>
 #include <QTabBar>
+#include <QTimer>
 #include <QTreeView>
 #include <QVBoxLayout>
 
@@ -134,54 +137,117 @@ int MainWindow::indexOf(const Document* doc) const {
 }
 
 void MainWindow::openDialog() {
-    openFiles(QFileDialog::getOpenFileNames(this, tr("Open"), QString(), tr(kFilter)));
+    openPaths(QFileDialog::getOpenFileNames(this, tr("Open"), QString(), tr(kFilter)));
 }
 
-void MainWindow::openFiles(const QStringList& paths) {
+namespace {
+
+// Files as given; folders replaced by the *.psd / *.psb files in them (and, recursively, in their
+// subfolders), each folder's files in natural order ("page2" before "page10").
+QStringList expandFolders(const QStringList& paths, bool recursive) {
+    QCollator collator;
+    collator.setNumericMode(true);
+    collator.setCaseSensitivity(Qt::CaseInsensitive);
+    QStringList out;
     for (const QString& p : paths) {
         const QFileInfo fi(p);
-        if (!fi.isFile()) continue;
-        bool already = false;
-        for (Document* d : docs_) {
-            if (QFileInfo(d->path()) == fi) {
-                tabs_->setCurrentIndex(indexOf(d));
-                already = true;
-                break;
-            }
-        }
-        if (already) continue;
-
-        auto* doc = new Document(this);
-        connect(doc, &Document::dirtyChanged, this, [this, doc] {
-            updateTab(doc);
-            updateActions();
-        });
-        connect(doc, &Document::imageChanged, this, [this, doc] {
-            if (doc == current()) canvas_->redraw();
-        });
-        connect(doc, &Document::message, this, [this, doc](const QString& m) {
-            if (doc == current()) statusBar()->showMessage(m);
-        });
-        QString error;
-        if (!doc->open(fi.absoluteFilePath(), error)) {
-            QMessageBox::warning(this, tr("Open"), tr("Cannot open %1:\n%2").arg(fi.fileName(), error));
-            delete doc;
+        if (!fi.isDir()) {
+            out << p;
             continue;
         }
-        docs_.append(doc);
-        stack_->addWidget(doc->view());
-        tabs_->show();
-        const int i = tabs_->addTab(doc->fileName());
-        tabs_->setTabData(i, QVariant::fromValue<void*>(doc));
-        updateTab(doc);
-        if (tabs_->currentIndex() == i) onTabChanged(i);  // the first tab: currentChanged came before the data
-        else tabs_->setCurrentIndex(i);
+        QStringList found;
+        QDirIterator it(fi.absoluteFilePath(), {QStringLiteral("*.psd"), QStringLiteral("*.psb")},
+                        QDir::Files | QDir::Hidden | QDir::System,
+                        recursive ? QDirIterator::Subdirectories : QDirIterator::NoIteratorFlags);
+        while (it.hasNext()) found << it.next();
+        std::sort(found.begin(), found.end(), [&](const QString& a, const QString& b) {
+            const QFileInfo x(a), y(b);
+            const int dirs = collator.compare(x.absolutePath(), y.absolutePath());
+            return dirs != 0 ? dirs < 0 : collator.compare(x.fileName(), y.fileName()) < 0;
+        });
+        out << found;
     }
+    return out;
+}
+
+}  // namespace
+
+void MainWindow::openPaths(const QStringList& paths, bool recursive) {
+    const bool hadFolders = std::any_of(paths.begin(), paths.end(), [](const QString& p) { return QFileInfo(p).isDir(); });
+    const QStringList files = expandFolders(paths, recursive);
+    if (files.isEmpty()) {
+        if (hadFolders) statusBar()->showMessage(tr("No PSD/PSB files in the dropped folder"), 5000);
+        return;
+    }
+    if (files.size() > 100 &&
+        QMessageBox::question(this, tr("Open"), tr("Open %1 files?").arg(files.size())) != QMessageBox::Yes)
+        return;
+
+    QApplication::setOverrideCursor(Qt::WaitCursor);
+    Document* firstNew = nullptr;      // shown afterwards; else the last file that was already open
+    Document* lastExisting = nullptr;
+    QStringList failures;
+    {
+        const QSignalBlocker block(tabs_);  // tabs are activated (and decoded) only when shown
+        for (const QString& p : files) {
+            const QFileInfo fi(p);
+            if (!fi.isFile()) continue;
+            Document* existing = nullptr;
+            for (Document* d : docs_)
+                if (QFileInfo(d->path()) == fi) existing = d;
+            if (existing) {
+                lastExisting = existing;
+                continue;
+            }
+            Document* doc = openOne(fi.absoluteFilePath(), failures);
+            if (!firstNew) firstNew = doc;
+        }
+    }
+    QApplication::restoreOverrideCursor();
+    if (Document* show = firstNew ? firstNew : lastExisting) {
+        tabs_->setCurrentIndex(indexOf(show));
+        onTabChanged(tabs_->currentIndex());  // the signal was blocked, or the index didn't change
+    }
+    if (!failures.isEmpty()) {
+        const int shown = 15;
+        QString text = failures.mid(0, shown).join(QStringLiteral("\n\n"));
+        if (failures.size() > shown) text += tr("\n\n... and %1 more").arg(failures.size() - shown);
+        QMessageBox::warning(this, tr("Open"), text);
+    }
+}
+
+Document* MainWindow::openOne(const QString& path, QStringList& failures) {
+    const QFileInfo fi(path);
+    auto* doc = new Document(this);
+    connect(doc, &Document::dirtyChanged, this, [this, doc] {
+        updateTab(doc);
+        updateActions();
+    });
+    connect(doc, &Document::imageChanged, this, [this, doc] {
+        if (doc == current()) canvas_->redraw();
+    });
+    connect(doc, &Document::message, this, [this, doc](const QString& m) {
+        if (doc == current()) statusBar()->showMessage(m);
+    });
+    QString error;
+    if (!doc->open(fi.absoluteFilePath(), error)) {
+        failures << tr("Cannot open %1:\n%2").arg(QDir::toNativeSeparators(fi.absoluteFilePath()), error);
+        delete doc;
+        return nullptr;
+    }
+    docs_.append(doc);
+    stack_->addWidget(doc->view());
+    tabs_->show();
+    const int i = tabs_->addTab(doc->fileName());
+    tabs_->setTabData(i, QVariant::fromValue<void*>(doc));
+    updateTab(doc);
+    return doc;
 }
 
 void MainWindow::onTabChanged(int) {
     Document* doc = current();
     if (doc) {
+        doc->activate();
         stack_->setCurrentWidget(doc->view());
         canvas_->setDisplay(doc->display());
         info_->setText(doc->infoText());
@@ -304,14 +370,30 @@ void MainWindow::closeEvent(QCloseEvent* e) {
     e->accept();
 }
 
+// Dropped files and folders are only read: the drop is always a copy. Accepting the proposed
+// action would accept a move when Shift is held (Explorer's move key), and for a move Explorer
+// deletes the originals afterwards.
 void MainWindow::dragEnterEvent(QDragEnterEvent* e) {
-    if (e->mimeData()->hasUrls()) e->acceptProposedAction();
+    if (!e->mimeData()->hasUrls()) return;
+    e->setDropAction(Qt::CopyAction);
+    e->accept();
+}
+
+void MainWindow::dragMoveEvent(QDragMoveEvent* e) {
+    if (!e->mimeData()->hasUrls()) return;
+    e->setDropAction(Qt::CopyAction);  // again on every move: modifier changes re-propose
+    e->accept();
 }
 
 void MainWindow::dropEvent(QDropEvent* e) {
+    if (!e->mimeData()->hasUrls()) return;
     QStringList paths;
     for (const QUrl& url : e->mimeData()->urls())
         if (url.isLocalFile()) paths << url.toLocalFile();
-    openFiles(paths);
-    e->acceptProposedAction();
+    // Shift: folders include all their subfolders.
+    const bool recursive = (e->modifiers() | QGuiApplication::queryKeyboardModifiers()) & Qt::ShiftModifier;
+    e->setDropAction(Qt::CopyAction);
+    e->accept();
+    // Open after the drop returns, so the dragging application isn't kept waiting.
+    QTimer::singleShot(0, this, [this, paths, recursive] { openPaths(paths, recursive); });
 }

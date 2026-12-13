@@ -17,15 +17,19 @@ class MainWindow : public QMainWindow {
     Q_OBJECT
 public:
     MainWindow();
-    void openFiles(const QStringList& paths);
+    // Opens files; folders open the Photoshop files they contain (with `recursive`, also those
+    // in all subfolders).
+    void openPaths(const QStringList& paths, bool recursive = false);
 
 protected:
     void closeEvent(QCloseEvent* e) override;
     void dragEnterEvent(QDragEnterEvent* e) override;
+    void dragMoveEvent(QDragMoveEvent* e) override;
     void dropEvent(QDropEvent* e) override;
 
 private:
     Document* current() const;
+    Document* openOne(const QString& path, QStringList& failures);  // adds a tab (not shown)
     int indexOf(const Document* doc) const;
     void openDialog();
     bool save(Document* doc);

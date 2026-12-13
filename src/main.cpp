@@ -17,6 +17,6 @@ int main(int argc, char** argv) {
 
     MainWindow window;
     window.show();
-    window.openFiles(app.arguments().mid(1));
+    window.openPaths(app.arguments().mid(1));  // files, or folders (their PSD/PSB files)
     return app.exec();
 }

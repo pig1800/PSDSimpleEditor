@@ -24,6 +24,12 @@ stray `"`, or an inherited x86 environment, either of which breaks `vcvars64.bat
 
 - **Opening files:** File > Open (multiple files), drag and drop, or the command line. Each
   file gets a tab. Opening a file that is already open switches to its tab.
+- **Opening folders:** dropping a folder (or naming one on the command line) opens the
+  `*.psd`/`*.psb` files in it, in natural order (page2 before page10). Hold Shift while dropping
+  to include all subfolders. Drops are always taken as a copy, so the files are never moved
+  (Explorer treats Shift as "move"). A tab decodes its preview only when first shown, so a
+  folder of large pages doesn't fill GPU memory. Failures are listed in one message; more than
+  100 files asks first.
 - **Layer list (right pane):** the top-most layer is first and groups are folders. Groups
   start expanded or collapsed the way the file saved them. The icons on the right are the
   clipping-mask arrow (Photoshop's ↓) and an eye if the layer is visible; both only display
@@ -135,3 +141,6 @@ python -I tests\make_zip_predicted.py <out.psd> <expected.pam> 8|16 [lr16]
 python -I tests\make_groups.py <out.psd>
     nested groups plus resources 1024/1026/1072, for testing moves
 ```
+
+`tests\ui\*.ps1` drive the running app (screenshots, keys, an Explorer-like file drag source
+that reports the drop effect). They move the real mouse: don't use the computer meanwhile.

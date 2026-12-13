@@ -88,11 +88,17 @@ bool Document::open(const QString& path, QString& error) {
     tree::setupColumns(view_);
     for (QStandardItem* it : populated.openGroups) view_->setExpanded(it->index(), true);
     view_->setReorderable(populated.reorderable);
+    reorderable_ = populated.reorderable;
+    return true;
+}
+
+void Document::activate() {
+    if (activated_) return;
+    activated_ = true;
     // Start on the file's own flattened image, with the list showing its top-most layers.
     view_->setCurrentIndex(model_->index(model_->rowCount() - 1, tree::ColName));
-    if (!populated.reorderable) say(tr("The group structure of this file is incomplete: moving layers is disabled"));
+    if (!reorderable_) say(tr("The group structure of this file is incomplete: moving layers is disabled"));
     QTimer::singleShot(0, view_.data(), [v = view_.data()] { v->scrollToTop(); });
-    return true;
 }
 
 void Document::say(const QString& text) {
