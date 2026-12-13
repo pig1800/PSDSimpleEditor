@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.25)
 
-# Static Qt (x64-windows-static) -> static CRT, one self-contained exe.
+# Static Qt (x64-windows-static / arm64-windows-static) -> static CRT, one self-contained exe.
 if(VCPKG_TARGET_TRIPLET MATCHES "-static$")
     set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 endif()
@@ -30,9 +30,17 @@ if(NOT PSE_BUILD_GUI)
 endif()
 
 # ---- Shaders: dxc (Windows SDK) -> DXIL byte arrays in generated headers ------------------------
-file(GLOB PSE_DXC_CANDIDATES "$ENV{WindowsSdkVerBinPath}x64/dxc.exe"
-     "C:/Program Files (x86)/Windows Kits/10/bin/10.*/x64/dxc.exe")
-list(SORT PSE_DXC_CANDIDATES COMPARE NATURAL ORDER DESCENDING)
+set(PSE_DXC_ARCHES x64)
+if(CMAKE_HOST_SYSTEM_PROCESSOR MATCHES "ARM64|aarch64" OR "$ENV{PROCESSOR_ARCHITECTURE}" MATCHES "ARM64")
+    set(PSE_DXC_ARCHES arm64 x64)
+endif()
+set(PSE_DXC_CANDIDATES)
+foreach(_dxc_arch ${PSE_DXC_ARCHES})
+    file(GLOB _dxc_env "$ENV{WindowsSdkVerBinPath}${_dxc_arch}/dxc.exe")
+    file(GLOB _dxc_kit "C:/Program Files (x86)/Windows Kits/10/bin/10.*/${_dxc_arch}/dxc.exe")
+    list(SORT _dxc_kit COMPARE NATURAL ORDER DESCENDING)
+    list(APPEND PSE_DXC_CANDIDATES ${_dxc_env} ${_dxc_kit})
+endforeach()
 find_program(PSE_DXC NAMES dxc HINTS ${PSE_DXC_CANDIDATES} NO_DEFAULT_PATH)
 if(NOT PSE_DXC AND PSE_DXC_CANDIDATES)
     list(GET PSE_DXC_CANDIDATES 0 PSE_DXC)

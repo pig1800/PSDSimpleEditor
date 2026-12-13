@@ -6,18 +6,38 @@
       "hidden": true,
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build/${presetName}",
-      "architecture": { "value": "x64", "strategy": "external" },
       "cacheVariables": {
         "CMAKE_TOOLCHAIN_FILE": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
-        "VCPKG_TARGET_TRIPLET": "x64-windows-static",
         "CMAKE_CXX_COMPILER": "cl"
       }
     },
-    { "name": "x64-debug", "displayName": "x64 Debug", "inherits": "base", "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" } },
-    { "name": "x64-release", "displayName": "x64 Release", "inherits": "base", "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" } }
+    {
+      "name": "x64-base",
+      "hidden": true,
+      "inherits": "base",
+      "architecture": { "value": "x64", "strategy": "external" },
+      "cacheVariables": {
+        "VCPKG_TARGET_TRIPLET": "x64-windows-static"
+      }
+    },
+    {
+      "name": "arm64-base",
+      "hidden": true,
+      "inherits": "base",
+      "architecture": { "value": "arm64", "strategy": "external" },
+      "cacheVariables": {
+        "VCPKG_TARGET_TRIPLET": "arm64-windows-static"
+      }
+    },
+    { "name": "x64-debug", "displayName": "x64 Debug", "inherits": "x64-base", "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" } },
+    { "name": "x64-release", "displayName": "x64 Release", "inherits": "x64-base", "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" } },
+    { "name": "arm64-debug", "displayName": "ARM64 Debug", "inherits": "arm64-base", "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" } },
+    { "name": "arm64-release", "displayName": "ARM64 Release", "inherits": "arm64-base", "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" } }
   ],
   "buildPresets": [
     { "name": "x64-debug", "configurePreset": "x64-debug" },
-    { "name": "x64-release", "configurePreset": "x64-release" }
+    { "name": "x64-release", "configurePreset": "x64-release" },
+    { "name": "arm64-debug", "configurePreset": "arm64-debug" },
+    { "name": "arm64-release", "configurePreset": "arm64-release" }
   ]
 }

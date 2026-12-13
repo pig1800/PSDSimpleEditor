@@ -8,21 +8,22 @@ their new positions, and everything else is copied byte for byte.
 ## Build
 
 ```
-build.cmd [release|debug]      -> build\x64-<config>\PSDSimpleEditor.exe
+build.cmd [x64|arm64] [release|debug]   -> build\<arch>-<config>\PSDSimpleEditor.exe
 ```
 
-Or open the folder in Visual Studio 2022/2026 (CMake presets `x64-debug` / `x64-release`).
+Or open the folder in Visual Studio 2022/2026 (CMake presets `x64-debug`, `x64-release`, `arm64-debug`, `arm64-release`).
 
-You need Visual Studio 2022 or newer with C++ x64 build tools, CMake ≥ 3.25, the Windows SDK
+You need Visual Studio 2022 or newer with C++ build tools (`x64` and/or `ARM64`), CMake ≥ 3.25, the Windows SDK
 (its `dxc` compiles the shaders), and [vcpkg](https://github.com/microsoft/vcpkg) (Visual Studio's
 bundled vcpkg works automatically, or set `VCPKG_ROOT` / put `vcpkg.exe` on `PATH`). Dependencies
-(`qtbase` and `zlib` for `x64-windows-static`) are declared in `vcpkg.json` and installed
+(`qtbase` and `zlib` for `x64-windows-static` / `arm64-windows-static`) are declared in `vcpkg.json` and installed
 automatically in manifest mode; `build.cmd` automatically uses pre-installed classic-mode packages
-when `qtbase` and `zlib` are already present under `VCPKG_ROOT\installed\x64-windows-static` (or
+when `qtbase` and `zlib` are already present under `VCPKG_ROOT\installed\<arch>-windows-static` (or
 pass `-DVCPKG_MANIFEST_MODE=OFF` directly to CMake). Everything is linked statically (Qt, zlib and
 the CRT), so the result is a single exe that only uses Windows system DLLs. `scripts\vsenv.cmd`
-locates Visual Studio via `vswhere` and sets up the x64 developer environment; it also repairs a
-PATH containing a stray `"`, or an inherited x86 environment, either of which breaks `vcvars64.bat`.
+locates Visual Studio via `vswhere` and sets up the requested developer environment (`PSE_ARCH`,
+default `x64`); it also repairs a PATH containing a stray `"`, or an inherited environment for
+another architecture, either of which breaks `vcvarsall.bat`.
 
 ## Use
 
